@@ -94,3 +94,8 @@ ENV/
 
 # pyright
 pyrightconfig.json
+
+# pooch / benchmark
+.venv-agent/
+composer-audit.txt
+python-audit.txt
