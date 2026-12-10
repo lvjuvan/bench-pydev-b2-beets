@@ -1829,6 +1829,27 @@ class DefaultTemplateFunctions:
         cur_fmt = beets.config["time_format"].as_str()
         return time.strftime(fmt, time.strptime(s, cur_fmt))
 
+    @staticmethod
+    def tmpl_pad(text, width, char=' ', side='left'):
+        """Pad text to at least width characters.
+        char: padding character (first char used if multiple).
+        side: 'left' (default) or 'right'.
+        Returns text unchanged if width not int or text already >= width.
+        """
+        try:
+            w = _int_arg(width)
+        except ValueError:
+            return text
+        txt = str(text)
+        if len(txt) >= w:
+            return txt
+        pad_char = char[0] if char else ' '
+        pad_len = w - len(txt)
+        if side == 'right':
+            return txt + pad_char * pad_len
+        else:
+            return pad_char * pad_len + txt
+
     def tmpl_aunique(self, keys=None, disam=None, bracket=None):
         """Generate a string that is guaranteed to be unique among all
         albums in the library who share the same set of keys.

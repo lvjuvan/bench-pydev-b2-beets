@@ -17,6 +17,20 @@
 import unittest
 
 from beets.util import functemplate
+def _pad(text, width, char=' ', side='left'):
+    try:
+        w = int(width)
+    except ValueError:
+        return text
+    txt = str(text)
+    if len(txt) >= w:
+        return txt
+    pad_char = char[0] if char else ' '
+    pad_len = w - len(txt)
+    if side == 'right':
+        return txt + pad_char * pad_len
+    else:
+        return pad_char * pad_len + txt
 
 
 def _normexpr(expr):
@@ -264,6 +278,29 @@ class EvalTest(unittest.TestCase):
         assert isinstance(res, str)
 
     def test_function_returning_integer(self):
+        assert self._eval("%len{foo}") == "3"
+
+    def test_pad_default(self):
+        values = {"foo": "bar"}
+        functions = {"pad": _pad}
+        # pad left with spaces to width 5
+        assert functemplate.Template("%pad{$foo,5}").substitute(values, functions) == "  bar"
+
+    def test_pad_custom_char_right(self):
+        values = {"foo": "bar"}
+        functions = {"pad": _pad}
+        assert functemplate.Template("%pad{$foo,5,*,right}").substitute(values, functions) == "bar**"
+
+    def test_pad_no_change(self):
+        values = {"foo": "foobar"}
+        functions = {"pad": _pad}
+        # width less than length
+        assert functemplate.Template("%pad{$foo,3}").substitute(values, functions) == "foobar"
+
+    def test_pad_invalid_width(self):
+        values = {"foo": "bar"}
+        functions = {"pad": _pad}
+        assert functemplate.Template("%pad{$foo,abc}").substitute(values, functions) == "bar"
         assert self._eval("%len{foo}") == "3"
 
     def test_not_subtitute_undefined_func(self):

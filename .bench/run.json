@@ -1,0 +1,12 @@
+{
+  "run": "pydev-b2-beets-easy-nemotron-super-opencode",
+  "model": "nemotron-super",
+  "client": "opencode",
+  "started": 1796893829,
+  "ended": 1796894255,
+  "minutes": 7,
+  "interventions": "0",
+  "outcome": "done",
+  "notes": "",
+  "base": "50571b17d21f21db384e3a1ba455bb150b167abf"
+}
