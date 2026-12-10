@@ -1032,6 +1032,12 @@ class Database:
         for model_cls in self._models:
             self._make_table(model_cls._table, model_cls._fields)
             self._make_attribute_table(model_cls._flex_table)
+        # Journal for undo of modify operations.
+        self._make_table('undo_journal', {
+            'timestamp': types.INTEGER,
+            'query': types.DEFAULT,
+            'data': types.DEFAULT,
+        })
 
     # Primitive access control: connections and transactions.
 

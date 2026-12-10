@@ -42,7 +42,8 @@ from beets.util import (
     functemplate,
     normpath,
     syspath,
-)
+    )
+import json, time
 
 from . import _store_dict
 
@@ -1986,13 +1987,29 @@ def modify_items(lib, mods, dels, query, write, move, album, confirm, inherit):
     templates = {
         key: functemplate.template(value) for key, value in mods.items()
     }
+    changes = []
     for obj in objs:
-        obj_mods = {
-            key: model_cls._parse(key, obj.evaluate_template(templates[key]))
-            for key in mods.keys()
-        }
-        if print_and_modify(obj, obj_mods, dels) and obj not in changed:
-            changed.append(obj)
+            # Capture old values.
+            old = {key: obj.get(key) for key in mods.keys()}
+            old.update({field: obj.get(field) for field in dels if field in obj})
+            obj_mods = {
+                key: model_cls._parse(key, obj.evaluate_template(templates[key]))
+                for key in mods.keys()
+            }
+            if print_and_modify(obj, obj_mods, dels) and obj not in changed:
+                changed.append(obj)
+                # Capture new values.
+                new = {key: obj.get(key) for key in mods.keys()}
+                new.update({field: obj.get(field) if field in obj else None for field in dels})
+                for k in set(old.keys()).union(new.keys()):
+                    changes.append({
+                        "entity": "album" if album else "item",
+                        "id": obj.id,
+                        "field": k,
+                        "old": old.get(k),
+                        "new": new.get(k),
+                    })
+
 
     # Still something to do?
     if not changed:
@@ -2020,6 +2037,16 @@ def modify_items(lib, mods, dels, query, write, move, album, confirm, inherit):
     with lib.transaction():
         for obj in changed:
             obj.try_sync(write, move, inherit)
+        # Record modifications in undo journal.
+        if changes:
+            import json, time
+            db = lib._db
+            db._connection().execute(
+                "INSERT INTO undo_journal (timestamp, query, data) VALUES (?, ?, ?)",
+                (int(time.time()), ' '.join(query), json.dumps(changes))
+            )
+            db._connection().commit()
+        
 
 
 def print_and_modify(obj, mods, dels):
@@ -2120,6 +2147,56 @@ modify_cmd.parser.add_option(
 )
 modify_cmd.func = modify_func
 default_commands.append(modify_cmd)
+
+# undo: Revert the most recent modify operation.
+undo_cmd = ui.Subcommand("undo", help="undo last modify operation", aliases=())
+undo_cmd.parser.add_option("-n", "--num", dest="num", type="int", default=1, help="number of operations to undo")
+undo_cmd.parser.add_option("--list", action="store_true", dest="list", help="list recorded operations")
+undo_cmd.parser.add_option("-W", "--nowrite", action="store_true", dest="nowrite", help="don't write metadata (opposite of write)")
+undo_cmd.parser.add_option("-M", "--nomove", action="store_true", dest="nomove", help="don't move files (opposite of move)")
+
+def undo_func(lib, opts, args):
+    import json, time
+    db = lib._db
+    if opts.list:
+        rows = db._connection().execute("SELECT id, timestamp, query, data FROM undo_journal ORDER BY id DESC").fetchall()
+        for row in rows:
+            print_(f"{row[0]}: {time.ctime(row[1])} query={row[2]} changes={len(json.loads(row[3]))}")
+        return
+    n = opts.num
+    for _ in range(n):
+        row = db._connection().execute("SELECT id, data FROM undo_journal ORDER BY id DESC LIMIT 1").fetchone()
+        if not row:
+            print_("Nothing to undo.")
+            return
+        op_id, data = row
+        changes = json.loads(data)
+        with lib.transaction():
+            for ch in changes:
+                entity = ch["entity"]
+                obj_id = ch["id"]
+                field = ch["field"]
+                old = ch["old"]
+                if entity == "item":
+                    obj = lib.items(id=obj_id).get()
+                else:
+                    obj = lib.albums(id=obj_id).get()
+                if not obj:
+                    log.warning(f"Skipping missing {entity} {obj_id}")
+                    continue
+                if old is None:
+                    try:
+                        del obj[field]
+                    except KeyError:
+                        pass
+                else:
+                    obj[field] = old
+                obj.try_sync(write=not opts.nowrite, move=not opts.nomove, inherit=False)
+        db._connection().execute("DELETE FROM undo_journal WHERE id = ?", (op_id,))
+        db._connection().commit()
+
+undo_cmd.func = undo_func
+default_commands.append(undo_cmd)
 
 
 # move: Move/copy files to the library or a new base directory.
