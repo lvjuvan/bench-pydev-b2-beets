@@ -1801,6 +1801,30 @@ class DefaultTemplateFunctions:
         return s[-_int_arg(chars) :]
 
     @staticmethod
+    def tmpl_pad(text, width, char=' ', side='left'):
+        """Pad *text* to at least *width* characters.
+
+        *char* is the padding character (default space). If more than one character
+        is given, only the first is used.
+        *side* determines where padding is added: ``"left"`` (default) or
+        ``"right"``.
+        If *width* is not an integer or *text* is already *width* characters or
+        longer, the original *text* is returned unchanged.
+        """
+        try:
+            w = int(width)
+        except Exception:
+            return text
+        if len(text) >= w:
+            return text
+        pad_char = char[0] if char else ' '
+        pad_len = w - len(text)
+        if side == 'right':
+            return text + pad_char * pad_len
+        else:
+            return pad_char * pad_len + text
+
+    @staticmethod
     def tmpl_if(condition, trueval, falseval=""):
         """If ``condition`` is nonempty and nonzero, emit ``trueval``;
         otherwise, emit ``falseval`` (if provided).

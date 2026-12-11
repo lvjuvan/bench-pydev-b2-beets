@@ -64,6 +64,8 @@ These functions are built in to beets:
 * ``%title{text}``: Convert ``text`` to Title Case.
 * ``%left{text,n}``: Return the first ``n`` characters of ``text``.
 * ``%right{text,n}``: Return the last ``n`` characters of  ``text``.
+* ``%pad{text,width[,char[,side]]}``: Pad ``text`` to at least ``width`` characters. ``char`` is the padding character (default space). ``side`` is ``"left"`` (default) or ``"right"``.
+
 * ``%if{condition,text}`` or ``%if{condition,truetext,falsetext}``: If
   ``condition`` is nonempty (or nonzero, if it's a number), then returns
   the second argument. Otherwise, returns the third argument if specified (or
